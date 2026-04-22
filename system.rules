@@ -1,0 +1,41 @@
+# WMS Coding Guidelines and Guardrails
+
+## Database Integrity and Normalization
+- All foreign keys MUST be strictly enforced at the database level.
+- InventoryLedger records cannot exist without a valid, active bin_id.
+- NEVER execute hard deletes on inventory or order records; use boolean status flags (is_active = false) to maintain immutable historical audit trails.
+- Every table MUST include created_at, updated_at audit timestamps where applicable.
+
+## Naming Conventions
+- PostgreSQL tables and columns: lowercase snake_case (e.g., sales_order, client_entity).
+- Java entities: PascalCase (e.g., SalesOrder, ClientEntity).
+- API endpoints: noun-based, lowercase, hyphenated (e.g., POST /api/v1/warehouse-locations/transfer).
+
+## Transaction Safety
+- Any operation that moves inventory from Bin A to Bin B MUST be wrapped in a strict SQL transaction block (@Transactional).
+- If the increment to the destination succeeds but the decrement from the source fails, the entire transaction MUST rollback to prevent phantom inventory.
+- Inventory quantity MUST never go negative; enforce CHECK constraints at database level.
+
+## Hardware UI/UX
+- Mobile screens must adhere to minimalist industrial design.
+- Programmatically disable barcode scanning when error dialogs are active.
+- Use large typography and buttons (glove-friendly).
+- Distinct acoustic feedback for success vs. error scans.
+
+## Agentic AI Decoupling
+- AI modules MUST remain isolated from core transactional flows.
+- The WMS core calls AI services via asynchronous HTTP POST with JSON payloads.
+- Core system must NEVER block synchronously on AI resolution.
+- Use message queues for heavy ML tasks.
+
+## 3PL Billing Rules
+- Every operational event (receive, pick, pack, store, ship) MUST generate a billing record.
+- Billing tariff structures are per-client and configurable.
+- Storage fees can be per-pallet, per-bin, or per-cubic-foot.
+- Support daily average, end-of-month snapshot, or peak period billing.
+
+## API Design
+- Pagination: page/size parameters with sensible defaults (page=0, size=50, max=200).
+- Error responses: structured JSON with error code, message, and timestamp.
+- All inventory mutations return the updated entity.
+- Conflict detection: return 409 when requested quantity exceeds available.
